@@ -200,7 +200,7 @@ class CeptMisScraper(
     internal fun extractHiddenInputs(doc: Document): Map<String, String> =
         doc.select("input[type=hidden]").associate { el ->
             el.attr("name") to el.attr("value")
-        }.filterKeys { it.isNotBlank() }
+        }.filterKeys { it.isNotBlank() && it != "__EVENTTARGET" && it != "__EVENTARGUMENT" }
 
     internal fun extractOptions(doc: Document, selectId: String): List<String> =
         doc.select("select#$selectId option")

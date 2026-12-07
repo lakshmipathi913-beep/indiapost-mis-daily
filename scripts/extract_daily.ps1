@@ -7,12 +7,12 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $tmpDir = Join-Path $env:TEMP "indiapost_mis_extract"
 New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
 
+$ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36"
+
 $reports = @(
-  @{ id = "product_wise_ac"; title = "Product Wise A/C Report"; page = "CBSTrans3.aspx"; mode = "ACO" },
-  @{ id = "txn_summary"; title = "Transaction Summary Report"; page = "CBSReports.aspx"; mode = $null },
-  @{ id = "dbt"; title = "DBT Report"; page = "CBSTrans1.aspx"; mode = $null },
-  @{ id = "apy_pmsby_pmjjy"; title = "APY / PMSBY / PMJJY Report"; page = "CBSTrans10.aspx"; mode = $null },
-  @{ id = "ekyc"; title = "e-KYC Report"; page = "CBSTrans21.aspx"; mode = $null }
+  @{ id = "product_wise_ac"; title = "Product Wise A/C Report (Opened)"; page = "CBSTrans3.aspx"; mode = "ACO" },
+  @{ id = "product_wise_ac_closed"; title = "Product Wise A/C Report (Closed)"; page = "CBSTrans3.aspx"; mode = "ACC" },
+  @{ id = "product_wise_ac_net"; title = "Product Wise A/C Report (Net)"; page = "CBSTrans3.aspx"; mode = "NET" }
 )
 
 function Get-Hidden([string]$html) {
@@ -21,7 +21,9 @@ function Get-Hidden([string]$html) {
     $tag = $m.Value
     $nm = [regex]::Match($tag, 'name="([^"]+)"').Groups[1].Value
     $vl = [regex]::Match($tag, 'value="([^"]*)"').Groups[1].Value
-    if ($nm) { $map[$nm] = [System.Net.WebUtility]::HtmlDecode($vl) }
+    if ($nm -and $nm -ne '__EVENTTARGET' -and $nm -ne '__EVENTARGUMENT') {
+      $map[$nm] = [System.Net.WebUtility]::HtmlDecode($vl)
+    }
   }
   return $map
 }
@@ -77,6 +79,21 @@ function Parse-Table([string]$html, $rep, [string]$circle) {
   }
 }
 
+$dataDir = Join-Path $repoRoot "data"
+$histDir = Join-Path $dataDir "history"
+New-Item -ItemType Directory -Force -Path $histDir | Out-Null
+$latestPath = Join-Path $dataDir "latest.json"
+
+$existingById = @{}
+if (Test-Path $latestPath) {
+  try {
+    $prev = [System.IO.File]::ReadAllText($latestPath) | ConvertFrom-Json
+    foreach ($r in $prev.misReports) {
+      $existingById[$r.reportId] = $r
+    }
+  } catch {}
+}
+
 $extracted = @()
 foreach ($rep in $reports) {
   try {
@@ -85,8 +102,12 @@ foreach ($rep in $reports) {
     $p1 = Join-Path $tmpDir "$($rep.id)_p1.html"
     $p2 = Join-Path $tmpDir "$($rep.id)_p2.html"
     $postFile = Join-Path $tmpDir "$($rep.id)_post.txt"
+    Remove-Item $p1,$p2 -ErrorAction SilentlyContinue
 
-    curl.exe -sL --max-time 30 -c $cookies $url -o $p1
+    curl.exe -fsSL --retry 2 --retry-delay 2 --max-time 30 -A $ua -c $cookies $url -o $p1
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $p1)) {
+      throw "GET failed (curl exit $LASTEXITCODE)"
+    }
     $h1Html = [System.IO.File]::ReadAllText($p1)
     $hidden = Get-Hidden $h1Html
 
@@ -115,19 +136,21 @@ foreach ($rep in $reports) {
     }
     [System.IO.File]::WriteAllText($postFile, ($pairs -join "&"))
 
-    curl.exe -sL --max-time 45 -b $cookies -c $cookies -X POST -H "Content-Type: application/x-www-form-urlencoded" --data-binary "@$postFile" $url -o $p2
+    curl.exe -fsSL --retry 1 --retry-delay 2 --max-time 60 -A $ua -b $cookies -c $cookies -X POST -H "Content-Type: application/x-www-form-urlencoded" --data-binary "@$postFile" $url -o $p2
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $p2)) {
+      throw "POST failed (curl exit $LASTEXITCODE)"
+    }
     $resHtml = [System.IO.File]::ReadAllText($p2)
     $parsed = Parse-Table $resHtml $rep $Circle
     $extracted += $parsed
     Write-Output "Extracted $($rep.title): $($parsed.rows.Count) rows (upto $($parsed.dataUpdatedUpto))"
   } catch {
     Write-Warning "Failed $($rep.title): $_"
+    if ($existingById.ContainsKey($rep.id)) {
+      $extracted += $existingById[$rep.id]
+    }
   }
 }
-
-$dataDir = Join-Path $repoRoot "data"
-$histDir = Join-Path $dataDir "history"
-New-Item -ItemType Directory -Force -Path $histDir | Out-Null
 
 $bundle = @{
   generatedAtIso = (Get-Date).ToString("o")
@@ -138,7 +161,7 @@ $bundle = @{
 }
 
 $json = $bundle | ConvertTo-Json -Depth 8
-[System.IO.File]::WriteAllText((Join-Path $dataDir "latest.json"), $json)
+[System.IO.File]::WriteAllText($latestPath, $json)
 $todayFile = Join-Path $histDir ((Get-Date).ToString("yyyy-MM-dd") + ".json")
 [System.IO.File]::WriteAllText($todayFile, $json)
-Write-Output "Saved data/latest.json and data/history/$((Get-Date).ToString('yyyy-MM-dd')).json"
+Write-Output "Saved data/latest.json ($($extracted.Count) reports) and data/history/$((Get-Date).ToString('yyyy-MM-dd')).json"
