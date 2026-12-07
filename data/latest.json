@@ -1,0 +1,95 @@
+{
+    "pliRpli":  null,
+    "misReports":  [
+                       {
+                           "mode":  "ACO",
+                           "reportId":  "product_wise_ac",
+                           "extractedAtIso":  "2026-12-07T05:17:53.9592696Z",
+                           "reportTitle":  "Product Wise A/C Report",
+                           "headers":  [
+                                           "Name",
+                                           "MIS",
+                                           "PPFGP",
+                                           "SSA",
+                                           "RD",
+                                           "SBBAS",
+                                           "SBSGP",
+                                           "SCSS",
+                                           "TD",
+                                           "PRFTS",
+                                           "KVN",
+                                           "NSC8",
+                                           "MSSC"
+                                       ],
+                           "reportHeader":  "Product wise A/C Report Dated: 05-12-2026 - 06-12-2026",
+                           "dataUpdatedUpto":  "06/12/2026",
+                           "circle":  "Andhra Pradesh Circle",
+                           "rows":  [
+                                        [
+                                            "Guntur Amaravathi Region",
+                                            "38",
+                                            "11",
+                                            "52",
+                                            "1627",
+                                            "",
+                                            "220",
+                                            "20",
+                                            "923",
+                                            "",
+                                            "22",
+                                            "46",
+                                            ""
+                                        ],
+                                        [
+                                            "Kurnool Region",
+                                            "54",
+                                            "8",
+                                            "105",
+                                            "2647",
+                                            "",
+                                            "334",
+                                            "32",
+                                            "868",
+                                            "",
+                                            "21",
+                                            "40",
+                                            ""
+                                        ],
+                                        [
+                                            "Vijayawada Region",
+                                            "49",
+                                            "9",
+                                            "87",
+                                            "2298",
+                                            "28",
+                                            "766",
+                                            "56",
+                                            "1233",
+                                            "",
+                                            "25",
+                                            "51",
+                                            ""
+                                        ],
+                                        [
+                                            "Visakhapatnam Region",
+                                            "81",
+                                            "11",
+                                            "114",
+                                            "1501",
+                                            "",
+                                            "349",
+                                            "61",
+                                            "799",
+                                            "",
+                                            "40",
+                                            "49",
+                                            ""
+                                        ]
+                                    ],
+                           "region":  "Select Region"
+                       }
+                   ],
+    "circle":  "Andhra Pradesh Circle",
+    "generatedAtIso":  "2026-12-07T10:47:53.9539005+05:30",
+    "tdIncentive":  null
+}
